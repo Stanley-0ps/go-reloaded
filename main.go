@@ -7,97 +7,126 @@ import (
 	"strings"
 )
 
-func WriteToFile(input string) {
-	inputText := fmt.Sprint(input)
-	os.WriteFile("sample.txt", []byte(inputText), 0644)
-}
-func ReadFromFile(){
-	os.ReadFile()
-}
-
 func main() {
-
+	if len(os.Args) != 3 {
+		fmt.Println("Wrong number of arguments")
+	}
 	inputFile := os.Args[1]
 	outputFile := os.Args[2]
 
-	WriteToFile(inputFile)
+	data, err := os.ReadFile(inputFile)
+	if err != nil {
+		fmt.Println("Error reading input file:", inputFile)
+		return
+	}
 
-	/*fmt.Println("Input: ", inputFile)
-	fmt.Println("Output: ", outputFile)*/
+	text := string(data)
+	fmt.Println("File read successfully")
 
+	text = transformation(text)
+	text = fixArticle(text)
+	text = fixPunc(text)
+	text = fixQuotes(text)
 
-
-	fmt.Println(HexToDecimal("1E"))
-	fmt.Println(BinToDecimal("10"))
-	fmt.Println(ToCap("bridge"))
-	fmt.Println(ToLow("SHOUTING"))
-	fmt.Println(ToUp("go"))
-	fmt.Println(LastWordsToUp([]string{"This", "is", "so", "exciting"}, 2))
-	fmt.Println(LastWordsToLow([]string{"This", "is", "SO", "EXCITING"}, 2))
-	fmt.Println(LastWordsToCap([]string{"This", "is", "so", "exciting"}, 2))
-	fmt.Println(FixPuncWithSpace([]string{"I", "was", "sitting", "over", "there", ",", "and", "then", "BAMM", "!!"}))
-	fmt.Println(FixPuncWithSpace([]string{"I", "was", "thinking", ".", ".", ".", "You", "were", "right"}))
-	fmt.Println(FixSingleQuote("'I am the most well-known homosexual in the world'"))
-	fmt.Println(FixArticle("There it was. A amazing rock!"))
+	err = os.WriteFile(outputFile, []byte(text), 0644)
+	if err != nil {
+		fmt.Println("Error writing file:", outputFile)
+		return
+	}
+	fmt.Println("File written successfully")
 }
 
-func HexToDecimal(hex string) int64 {
-	result, _ := strconv.ParseInt(hex, 16, 64)
-	return result
-}
-func BinToDecimal(bin string) int64 {
-	result, _ := strconv.ParseInt(bin, 2, 64)
-	return result
-}
 func ToCap(word string) string {
+	if len(word) == 0 {
+		return word
+	}
 	result := strings.ToUpper(word[0:1]) + strings.ToLower(word[1:])
 	return result
 }
-func ToLow(word string) string {
-	result := strings.ToLower(word)
-	return result
-}
-func ToUp(word string) string {
-	result := strings.ToUpper(word)
-	return result
-}
-func LastWordsToUp(words []string, num int) []string {
-	for i := len(words) - num; i < len(words); i++ {
-		words[i] = strings.ToUpper(words[i])
-	}
-	return words
-}
-func LastWordsToLow(words []string, num int) []string {
-	for i := len(words) - num; i < len(words); i++ {
-		words[i] = strings.ToLower(words[i])
-	}
-	return words
-}
-func LastWordsToCap(words []string, num int) []string {
-	for i := len(words) - num; i < len(words); i++ {
-		words[i] = ToCap(words[i])
-	}
-	return words
-}
-func FixPuncWithSpace(word []string) string {
-	result := ""
+func transformation(text string) string {
+	tokens := strings.Fields(text)
+	var result []string
 
-	for i, t := range word {
-		if i > 0 && !strings.ContainsAny(t, ".,!?:;") {
-			result += " "
+	for i := 0; i < len(tokens); i++ {
+		token := tokens[i]
+
+		if token == "(hex)" && len(result) > 0 {
+			val := result[len(result)-1]
+			num, _ := strconv.ParseInt(val, 16, 64)
+			result[len(result)-1] = strconv.FormatInt(num, 10)
+			continue
 		}
-		result += t
+		if token == "(bin)" && len(result) > 0 {
+			val := result[len(result)-1]
+			num, _ := strconv.ParseInt(val, 2, 64)
+			result[len(result)-1] = strconv.FormatInt(num, 10)
+			continue
+		}
+		if token == "(up)" && len(result) > 0 {
+			result[len(result)-1] = strings.ToUpper(result[len(result)-1])
+			continue
+		}
+		if token == "(low)" && len(result) > 0 {
+			result[len(result)-1] = strings.ToLower(result[len(result)-1])
+			continue
+		}
+		if token == "(cap)" && len(result) > 0 {
+			result[len(result)-1] = ToCap(result[len(result)-1])
+			continue
+		}
+		if token == "(up," && i+1 < len(tokens) {
+			numToken := strings.TrimSuffix(tokens[i+1], ")")
+			n, err := strconv.Atoi(numToken)
+			if err != nil {
+				for i := 0; i < n && i < len(result); i++ {
+					result[len(result)-1-i] = strings.ToUpper(result[len(result)-1-i])
+				}
+			}
+			i++
+			continue
+		}
+		if token == "(low," && i+1 < len(tokens) {
+			numToken := strings.TrimSuffix(tokens[i+1], ")")
+			n, err := strconv.Atoi(numToken)
+			if err != nil {
+				for i := 0; i < n && i < len(result); i++ {
+					result[len(result)-1-i] = strings.ToLower(result[len(result)-1-i])
+				}
+			}
+			i++
+			continue
+		}
+		if token == "(cap," && i+1 < len(tokens) {
+			numToken := strings.TrimSuffix(tokens[i+1], ")")
+			n, err := strconv.Atoi(numToken)
+			if err != nil {
+				for i := 0; i < n && i < len(tokens); i++ {
+					result[len(result)-1-i] = ToCap(result[len(result)-1-i])
+				}
+			}
+			i++
+			continue
+		}
+		result = append(result, token)
 	}
-	return result
+	return strings.Join(result, " ")
 }
-func FixSingleQuote(word string) string {
-	word = strings.Trim(word, "'")
-	word = strings.TrimSpace(word)
-	return "'" + word + "'"
+func fixPunc(text string) string {
+	punc := []string{".", ",", ";", ":", "?", "!"}
+	for _, p := range punc {
+		text = strings.ReplaceAll(text, " "+p, p)
+	}
+	return text
 }
-func FixArticle(word string) string {
-	words := strings.Fields(word)
 
+func fixQuotes(text string) string {
+	text = strings.ReplaceAll(text, " '", "'")
+	text = strings.ReplaceAll(text, "' ", "'")
+	return text
+}
+
+func fixArticle(text string) string {
+	words := strings.Fields(text)
 	for i := 0; i < len(words)-1; i++ {
 		if words[i] == "a" && strings.Contains("aeiouh", strings.ToLower(string(words[i+1][0]))) {
 			words[i] = "an"
@@ -107,47 +136,4 @@ func FixArticle(word string) string {
 		}
 	}
 	return strings.Join(words, " ")
-}
-
-func Transformation(text string) {
-	tokens := strings.Fields(text)
-	var num int
-	var result []string
-
-	for i := 0; i < len(tokens); i++ {
-		token := tokens[i]
-
-		if token == "(hex)" && len(result) > 0 {
-			HexToDecimal(text)
-			continue
-		}
-		if token == "(bin)" && len(result) > 0 {
-			BinToDecimal(text)
-			continue
-		}
-		if token == "(up)" && len(result) > 0 {
-			ToUp(text)
-			continue
-		}
-		if token == "(low)" && len(result) > 0 {
-			ToLow(text)
-			continue
-		}
-		if token == "(cap)" && len(result) > 0 {
-			ToCap(text)
-			continue
-		}
-		if token == "(up," && i+1 < len(tokens) {
-			LastWordsToUp([]string{text}, num)
-			continue
-		}
-		if token == "(low," && i+1 < len(tokens) {
-			LastWordsToLow([]string{text}, num)
-			continue
-		}
-		if token == "(cap," && i+1 < len(tokens) {
-			LastWordsToCap([]string{text}, num)
-		}
-	}
-
 }
