@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -23,24 +22,34 @@ func main() {
 		return
 	}
 	fmt.Println("input file read successfully.")
+
 	text := string(data)
 
-	text = transformation(text)
-	text = fixArticle(text)
-	text = fixPunc(text)
-	text = fixQuotes(text)
+	lines := strings.Split(text, "\n")
 
-	err = os.WriteFile(outputFile, []byte(text), 0644)
+	var result []string
+
+	for _, line := range lines {
+		line = transformation(line)
+		line = fixArticle(line)
+		line = fixPunc(line)
+		line = fixQuotes(line)
+		line = Quote(line)
+
+		result = append(result, line)
+	}
+
+	finalText := strings.Join(result, "\n")
+
+	err = os.WriteFile(outputFile, []byte(finalText), 0644)
 	if err != nil {
 		fmt.Println("Error writing output file")
 		return
 	}
-
 	fmt.Println("output file written successfully.")
-
 }
 
-func capitlize(text string) string {
+func capitalize(text string) string {
 	result := strings.ToUpper(text[0:1]) + strings.ToLower(text[1:])
 	return result
 }
@@ -52,9 +61,10 @@ func transformation(text string) string {
 	for i := 0; i < len(tokens); i++ {
 		token := tokens[i]
 		if token == "(cap)" && len(result) > 0 {
-			result[len(result)-1] = capitlize(result[len(result)-1])
+			result[len(result)-1] = capitalize(result[len(result)-1])
 			continue
 		}
+
 		if token == "(up)" && len(result) > 0 {
 			result[len(result)-1] = strings.ToUpper(result[len(result)-1])
 			continue
@@ -63,29 +73,35 @@ func transformation(text string) string {
 			result[len(result)-1] = strings.ToLower(result[len(result)-1])
 			continue
 		}
+
 		if token == "(hex)" && len(result) > 0 {
 			val := result[len(result)-1]
 			num, _ := strconv.ParseInt(val, 16, 64)
 			result[len(result)-1] = strconv.FormatInt(num, 10)
+			continue
 		}
 		if token == "(bin)" && len(result) > 0 {
 			val := result[len(result)-1]
 			num, _ := strconv.ParseInt(val, 2, 64)
 			result[len(result)-1] = strconv.FormatInt(num, 10)
+			continue
 		}
+
 		if token == "(cap," && i+1 < len(tokens) {
 			numToken := strings.TrimSuffix(tokens[i+1], ")")
 			n, err := strconv.Atoi(numToken)
 
 			if err == nil {
 				for i := 0; i < n && i < len(result); i++ {
-					result[len(result)-1-i] = capitlize(result[len(result)-1-i])
+					result[len(result)-1-i] = capitalize(result[len(result)-1-i])
 				}
 			}
 			i++
 			continue
 		}
+
 		if token == "(up," && i+1 < len(tokens) {
+
 			numToken := strings.TrimSuffix(tokens[i+1], ")")
 			n, err := strconv.Atoi(numToken)
 
@@ -100,7 +116,6 @@ func transformation(text string) string {
 		if token == "(low," && i+1 < len(tokens) {
 			numToken := strings.TrimSuffix(tokens[i+1], ")")
 			n, err := strconv.Atoi(numToken)
-
 			if err == nil {
 				for i := 0; i < n && i < len(result); i++ {
 					result[len(result)-1-i] = strings.ToLower(result[len(result)-1-i])
@@ -115,44 +130,51 @@ func transformation(text string) string {
 }
 
 func fixArticle(text string) string {
-	words := strings.Fields(text)
 
+	words := strings.Fields(text)
 	for i := 0; i < len(words)-1; i++ {
 		if words[i] == "a" && strings.Contains("aeiouh", strings.ToLower(string(words[i+1][0]))) {
 			words[i] = "an"
 		}
 	}
 	return strings.Join(words, " ")
+
 }
 
-func fixPunc(text string) string {
-	// Trim outer spaces
-	text = strings.TrimSpace(text)
+func fixPunc(s string) string {
 
-	// Collapse multiple spaces
-	spaceRegex := regexp.MustCompile(`\s+`)
-	text = spaceRegex.ReplaceAllString(text, " ")
+	w := strings.Fields(s)
+	text := []string{}
 
-	// Remove space before punctuation
-	beforePunc := regexp.MustCompile(`\s+([,.:;?!])`)
-	text = beforePunc.ReplaceAllString(text, "$1")
+	for _, ch := range w {
+		for len(ch) > 0 && strings.ContainsAny(ch[:1], ".,:;?!") {
+			if len(text) > 0 {
+				text[len(text)-1] += ch[:1]
+			}
+			ch = ch[1:]
+		}
+		if ch != "" {
+			text = append(text, ch)
+		}
+	}
+	return strings.Join(text, " ")
 
-	// Ensure space after punctuation
-	afterPunc := regexp.MustCompile(`([,.:;?!])([^\s])`)
-	text = afterPunc.ReplaceAllString(text, "$1 $2")
-
-	return text
 }
 
-// Handles quotes cleanly
 func fixQuotes(text string) string {
-	// Remove space after opening quote
-	openQuote := regexp.MustCompile(`'\s+`)
-	text = openQuote.ReplaceAllString(text, "'")
 
-	// Remove space before closing quote
-	closeQuote := regexp.MustCompile(`\s+'`)
-	text = closeQuote.ReplaceAllString(text, "'")
+	w := strings.Split(text, "'")
+	for i := 1; i < len(w); i += 2 {
+		w[i] = strings.TrimSpace(w[i])
+	}
+	return strings.Join(w, "'")
+}
 
-	return text
+func Quote(s string) string {
+
+	w := strings.Split(s, `"`)
+	for i := 1; i < len(w); i += 2 {
+		w[i] = strings.TrimSpace(w[i])
+	}
+	return strings.Join(w, `"`)
 }

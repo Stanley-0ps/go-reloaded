@@ -1,10 +1,1 @@
-"Hello   , world  !" 
-"Hello,world!How are you?"
-"  Hello    world   !   "
-" ' hello ' "
-"don't stop"
-"  Hello   ,world !  It's   fine  ? "
-"Hello world!   "
-"     "
-"Wait  !!!  What  ??"
-"Hello , 'world !'"
+Punctuation tests are ... kinda boring ,what do you think ?
