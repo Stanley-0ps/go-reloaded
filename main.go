@@ -31,10 +31,10 @@ func main() {
 
 	for _, line := range lines {
 		line = transformation(line)
-		line = fixArticle(line)
 		line = fixPunc(line)
 		line = fixQuotes(line)
 		line = Quote(line)
+		line = fixArticle(line)
 
 		result = append(result, line)
 	}
@@ -133,8 +133,18 @@ func fixArticle(text string) string {
 
 	words := strings.Fields(text)
 	for i := 0; i < len(words)-1; i++ {
-		if words[i] == "a" && strings.Contains("aeiouh", strings.ToLower(string(words[i+1][0]))) {
+		next:=words[i+1]
+		for len(next)>0&&strings.ContainsAny(string(next[0]), `"'.,;:?!`){
+			next=next[1:]
+		}
+		if len(next)==0{
+			continue
+		}
+		first:=strings.ToLower(string(next[0]))
+		if words[i] == "a" && strings.Contains("aeiouh", first) {
 			words[i] = "an"
+		} else if words[i]=="an"&&!strings.Contains("aeiuoh", first){
+			words[i]="a"
 		}
 	}
 	return strings.Join(words, " ")
